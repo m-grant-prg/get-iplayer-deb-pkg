@@ -1,3 +1,10 @@
+get-iplayer (3.37-1ubuntu24.04u1) noble; urgency=medium
+
+  * Update Packaging Copyright for 2026
+  * New upstream release
+
+ -- Mark Grant <m.grant.prg@gmail.com>  Fri, 04 Dec 2026 08:53:07 +0000
+
 get-iplayer (3.36-1ubuntu24.04u2) noble; urgency=medium
 
   * Update Debian Copyright for 2025
