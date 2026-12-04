@@ -23,7 +23,7 @@
 #
 #
 package main;
-my $version = 3.36;
+my $version = 3.37;
 my $version_text;
 $version_text = sprintf("v%.2f", $version) unless $version_text;
 #
@@ -85,11 +85,11 @@ my $opt_format = {
 	audioonly		=> [ 1, "audioonly|audio-only!", 'Recording', '--audio-only', "Only download audio stream for TV programme. Produces .m4a file. Implies --force."],
 	downloadabortonfail	=> [ 1, "downloadabortonfail|download-abort-on-fail|download-abort-onfail!", 'Recording', '--download-abort-onfail', "Exit immediately if any stream fails to download. Use to avoid repeated failed download attempts if connection is dropped or access is blocked."],
 	excludeformat	=> [ 1, "excludeformat|exclude-format=s", 'Recording', '--exclude-format <format>,<format>,...', "Comma-separated list of media stream formats to ignore when recording. Valid values: hls,dash."],
-	excludesupplier	=> [ 1, "excludecdn|exclude-cdn|excludesupplier|exclude-supplier=s", 'Recording', '--exclude-supplier <supplier>,<supplier>,...', "Comma-separated list of media stream suppliers (CDNs) to skip. Possible values: akamai,limelight,bidi,cloudfront. Synonym: --exclude-cdn."],
+	excludesupplier	=> [ 1, "excludecdn|exclude-cdn|excludesupplier|exclude-supplier=s", 'Recording', '--exclude-supplier <supplier>,<supplier>,...', "Comma-separated list of media stream suppliers (CDNs) to skip. Valid values: akamai,bidi,cloudfront. Synonym: --exclude-cdn."],
 	force		=> [ 1, "force|force-download!", 'Recording', '--force', "Ignore programme history (unsets --hide option also)."],
 	get		=> [ 2, "get|record|g!", 'Recording', '--get, -g', "Start recording matching programmes. Search terms required."],
 	includeformat	=> [ 1, "includeformat|include-format=s", 'Recording', '--include-format <format>,<format>,...', "Comma-separated list of media stream to use when recording. Overrides --exclude-format. Valid values: hls,dash"],
-	includesupplier	=> [ 1, "includecdn|include-cdn|includesupplier|include-supplier=s", 'Recording', '--include-supplier <supplier>,<supplier>,...', "Comma-separated list of media stream suppliers (CDNs) to use if not included by default or if previously excluded by --exclude-supplier. Possible values: akamai,limelight,bidi,cloudfront. Synonym: --include-cdn."],
+	includesupplier	=> [ 1, "includecdn|include-cdn|includesupplier|include-supplier=s", 'Recording', '--include-supplier <supplier>,<supplier>,...', "Comma-separated list of media stream suppliers (CDNs) to use if not included by default or if previously excluded by --exclude-supplier. Valid values: akamai,bidi,cloudfront. Synonym: --include-cdn."],
 	hash		=> [ 1, "hash!", 'Recording', '--hash', "Show recording progress as hashes"],
 	logprogress		=> [ 1, "log-progress|logprogress!", 'Recording', '--log-progress', "Force HLS/DASH download progress display to be captured when screen output is redirected to file.  Progress display is normally omitted unless writing to terminal."],
 	markdownloaded	=> [ 1, "markdownloaded|mark-downloaded!", 'Recording', '--mark-downloaded', "Mark programmes in search results or specified with --pid/--url as downloaded by inserting records in download history."],
@@ -156,10 +156,11 @@ my $opt_format = {
 	subdirformat	=> [ 1, "subdirformat|subdirsformat|subdirs-format|subdir-format=s", 'Output', '--subdir-format <format>', "The format to be used for subdirectory naming.  Use substitution parameters in format string (see docs for list)."],
 	suboffset	=> [ 1, "suboffset=n", 'Output', '--suboffset <offset>', "Offset the subtitle timestamps by the specified number of milliseconds.  Requires --subtitles."],
 	subsembed	=> [ 1, "subtitlesembed|subsembed|subtitles-embed|subs-embed!", 'Output', '--subs-embed', "Embed soft subtitles in MP4 output file. Ignored with --audio-only and --ffmpeg-obsolete. Requires --subtitles. Implies --subs-mono."],
+	subsembedremovesrt	=> [ 1, "subtitlesembedremovesrt|subsembedremovesrt|subtitles-embed-remove-srt|subs-embed-remove-srt!", 'Output', '--subs-embed-remove-srt', "Remove SRT subttles file after embedding in output file. Implies --subs-embed. Default: false."],
 	subsmono	=> [ 1, "subtitlesmono|subsmono|subtitles-mono|subs-mono!", 'Output', '--subs-mono', "Create monochrome titles, with leading hyphen used to denote change of speaker. Requires --subtitles. Not required with --subs-embed."],
 	subsonly	=> [ 1, "subtitlesonly|subsonly|subtitles-only|subs-only!", 'Output', '--subtitles-only', "Only download the subtitles, not the programme"],
-	subsraw		=> [ 1, "subtitlesraw|subsraw|subtitles-raw|subs-raw!", 'Output', '--subs-raw', "Additionally save the raw subtitles file.  Requires --subtitles."],
-	subtitles	=> [ 2, "subtitles|subs!", 'Output', '--subtitles', "Download subtitles into srt/SubRip format if available and supported"],
+	subsraw		=> [ 1, "subtitlesraw|subsraw|subtitles-raw|subs-raw!", 'Output', '--subs-raw', "Additionally save the raw TTML subtitles file.  Requires --subtitles."],
+	subtitles	=> [ 2, "subtitles|subs!", 'Output', '--subtitles', "Download subtitles in TTML format if available and convert into SRT/SubRip format"],
 	tagonly		=> [ 1, "tagonly|tag-only!", 'Output', '--tag-only', "Only update the programme metadata tag and not download the programme. Use with --history or --tag-only-filename."],
 	tagonlyfilename		=> [ 1, "tagonlyfilename|tag-only-filename=s", 'Output', '--tag-only-filename <filename>', "Add metadata tags to specified file (ignored unless used with --tag-only)"],
 	thumb		=> [ 1, "thumb|thumbnail!", 'Output', '--thumb', "Download thumbnail image if available"],
@@ -184,16 +185,17 @@ my $opt_format = {
 	presetlist	=> [ 1, "listpresets|list-presets|presetlist|preset-list!", 'Config', '--preset-list', "Show all valid presets"],
 	profiledir	=> [ 1, "profiledir|profile-dir=s", 'Config', '--profile-dir <dir>', "Override the user profile directory"],
 	refresh		=> [ 2, "refresh|flush|f!", 'Config', '--refresh', "Refresh cache"],
-	refreshabortonerror	=> [ 1, "refreshabortonerror|refresh-abortonerror|refresh-abort-onerror!", 'Config', '--refresh-abort-onerror', "Abort cache refresh for programme type if data for any channel fails to download.  Use --refresh-exclude to temporarily skip failing channels."],
-	refreshinclude	=> [ 1, "refreshinclude|refresh-include=s", 'Config', '--refresh-include <channel>,<channel>,...', "Include matched channel(s) when refreshing cache (comma-separated regex list).  Defaults to substring match.  Overrides --refresh-exclude-groups[-{tv,radio}] status for specified channel(s)"],
-	refreshexclude	=> [ 1, "refreshexclude|refresh-exclude|ignorechannels=s", 'Config', '--refresh-exclude <channel>,<channel>,...', "Exclude matched channel(s) when refreshing cache (comma-separated regex list).  Defaults to substring match.  Overrides --refresh-include-groups[-{tv,radio}] status for specified channel(s)"],
-	refreshexcludegroups	=> [ 1, "refreshexcludegroups|refresh-exclude-groups=s", 'Config', '--refresh-exclude-groups <group>,<group>,...', "Exclude channel groups when refreshing radio or TV cache (comma-separated values).  Valid values: 'national', 'regional', 'local'"],
-	refreshexcludegroupsradio	=> [ 1, "refreshexcludegroupsradio|refresh-exclude-groups-radio=s", 'Config', '--refresh-exclude-groups-radio <group>,<group>,...', "Exclude channel groups when refreshing radio cache (comma-separated values).  Valid values: 'national', 'regional', 'local'"],
-	refreshexcludegroupstv	=> [ 1, "refreshexcludegroupstv|refresh-exclude-groups-tv=s", 'Config', '--refresh-exclude-groups-tv <group>,<group>,...', "Exclude channel groups when refreshing TV cache (comma-separated values).  Valid values: 'national', 'regional', 'local'"],
+	refreshabortonerror	=> [ 1, "refreshabortonerror|refresh-abortonerror|refresh-abort-onerror!", 'Config', '--refresh-abort-onerror', "Abort cache refresh for programme type if data for any channel fails to download.  Use --refresh-exclude{-tv,-radio} to temporarily skip failing channels."],
+	refreshexclude	=> [ 1, "refreshexclude|refresh-exclude|ignorechannels=s", 'Config', '--refresh-exclude <channel>,<channel>,...', "Exclude matched channel(s) when refreshing cache (comma-separated regex list).  Defaults to substring match."],
+	refreshexcludegroups	=> [ 1, "refreshexcludegroups|refresh-exclude-groups=s", 'Config', '--refresh-exclude-groups <group>,<group>,...', "Exclude channel groups when refreshing radio or TV cache (comma-separated values).  Valid values: 'international', 'national', 'regional', 'local'. Default: 'international'"],
+	refreshexcludegroupsradio	=> [ 1, "refreshexcludegroupsradio|refresh-exclude-groups-radio=s", 'Config', '--refresh-exclude-groups-radio <group>,<group>,...', "Exclude channel groups when refreshing radio cache (comma-separated values).  Valid values: 'international', 'national', 'regional', 'local'. Default: 'international'"],
+	refreshexcludegroupstv	=> [ 1, "refreshexcludegroupstv|refresh-exclude-groups-tv=s", 'Config', '--refresh-exclude-groups-tv <group>,<group>,...', "Exclude channel groups when refreshing TV cache (comma-separated values).  Valid values: 'international', 'national', 'regional', 'local'. Default: 'international'"],
 	refreshfuture	=> [ 1, "refreshfuture|refresh-future!", 'Config', '--refresh-future', "Obtain future programme schedule when refreshing cache"],
-	refreshincludegroups	=> [ 1, "refreshincludegroups|refresh-include-groups=s", 'Config', '--refresh-include-groups <group>,<group>,...', "Include channel groups when refreshing radio or TV cache (comma-separated values).  Valid values: 'national', 'regional', 'local'"],
-	refreshincludegroupsradio	=> [ 1, "refreshincludegroupsradio|refresh-include-groups-radio=s", 'Config', '--refresh-include-groups-radio <group>,<group>,...', "Include channel groups when refreshing radio cache (comma-separated values).  Valid values: 'national', 'regional', 'local'"],
-	refreshincludegroupstv	=> [ 1, "refreshincludegroupstv|refresh-include-groups-tv=s", 'Config', '--refresh-include-groups-tv <group>,<group>,...', "Include channel groups when refreshing TV cache (comma-separated values).  Valid values: 'national', 'regional', 'local'"],
+	refreshinclude	=> [ 1, "refreshinclude|refresh-include=s", 'Config', '--refresh-include <channel>,<channel>,...', "Include matched channel(s) when refreshing cache (comma-separated regex list).  Defaults to substring match.  Overrides --refresh-exclude-groups{-tv,-radio}] status for specified channel(s)"],
+	refreshincludegroups	=> [ 1, "refreshincludegroups|refresh-include-groups=s", 'Config', '--refresh-include-groups <group>,<group>,...', "Include channel groups when refreshing radio or TV cache (comma-separated values).  Valid values: 'international', 'national', 'regional', 'local'"],
+	refreshincludegroupsradio	=> [ 1, "refreshincludegroupsradio|refresh-include-groups-radio=s", 'Config', '--refresh-include-groups-radio <group>,<group>,...', "Include channel groups when refreshing radio cache (comma-separated values).  Valid values: 'international', 'national', 'regional', 'local'"],
+	refreshincludegroupstv	=> [ 1, "refreshincludegroupstv|refresh-include-groups-tv=s", 'Config', '--refresh-include-groups-tv <group>,<group>,...', "Include channel groups when refreshing TV cache (comma-separated values).  Valid values: 'international', 'national', 'regional', 'local'"],
+	refreshincludehd	=> [ 1, "refreshincludehd|refresh-include-hd!", 'Config', '--refresh-include-hd', "Include HD versions of channel schedules when refreshing TV programme cache. Default: false"],
 	refreshlimit	=> [ 1, "refreshlimit|refresh-limit=n", 'Config', '--refresh-limit <days>', "Minimum number of days of programmes to cache. Default: 7 Min: 1 Max: 30"],
 	refreshlimitradio	=> [ 1, "refreshlimitradio|refresh-limit-radio=n", 'Config', '--refresh-limit-radio <days>', "Number of days of radio programmes to cache. Default: 7 Min: 1 Max: 30"],
 	refreshlimittv	=> [ 1, "refreshlimittv|refresh-limit-tv=n", 'Config', '--refresh-limit-tv <days>', "Number of days of TV programmes to cache. Default: 7 Min: 1 Max: 30"],
@@ -850,6 +852,12 @@ sub init_search {
 		$opt->{subtitles} = 1;
 	}
 
+	# Set --subs-embed if --subs-embed-remove-srt is used
+	if ( $opt->{subsembedremovesrt} ) {
+		$opt->{subsembed} = 1;
+	}
+
+	# Set --subs-mono if --subs-embed is used
 	if ( $opt->{subsembed} ) {
 		$opt->{subsmono} = 1;
 	}
@@ -976,6 +984,21 @@ sub init_search {
 	logger "INFO: Search args: '".(join "','", @search_args)."'\n" if $opt->{verbose};
 
 	return ( $type, $prog, $index_prog );
+}
+
+# backcompat for channel renames
+sub channel_backcompat {
+	my $channels = shift;
+	$channels .= ",BBC Radio 5 Sports Extra" if $channels =~ /Live Sports/i;
+	$channels .= ",BBC CWR" if $channels =~ /(Coventry|Warwickshire)/i;
+	$channels .= ",BBC Radio Newcastle" if $channels =~ /Newcastle/i;
+	$channels .= ",BBC Radio Somerset" if $channels =~ /Somerset/i;
+	$channels .= ",BBC Radio Surrey" if $channels =~ /Surrey/i;
+	$channels .= ",BBC Radio Sussex" if $channels =~ /Sussex/i;
+	$channels .= ",BBC Radio Tees" if $channels =~ /Tees/i;
+	$channels .= ",BBC Radio Wiltshire" if $channels =~ /Wiltshire/i;
+	$channels .= ",BBC Radio WM" if $channels =~ /(WM|95\.6)/i;
+	return $channels;
 }
 
 sub find_pid_matches {
@@ -1491,6 +1514,7 @@ sub get_regex_matches {
 	my ( $channel_regex, $category_regex, $versions_regex, $channel_exclude_regex, $category_exclude_regex, $exclude_regex );
 
 	if ( $opt->{channel} ) {
+		$opt->{channel} = main::channel_backcompat($opt->{channel});
 		$channel_regex = '('.(join '|', ( split /,/, $opt->{channel} ) ).')';
 	} else {
 		$channel_regex = '.*';
@@ -1501,6 +1525,7 @@ sub get_regex_matches {
 		$category_regex = '.*';
 	}
 	if ( $opt->{excludechannel} ) {
+		$opt->{excludechannel} = main::channel_backcompat($opt->{excludechannel});
 		$channel_exclude_regex = '('.(join '|', ( split /,/, $opt->{excludechannel} ) ).')';
 	} else {
 		$channel_exclude_regex = '^_ROGUE_VALUE_$';
@@ -2648,7 +2673,7 @@ sub usage {
 		'This applies even if the base option name already begins with "no-", e.g., --no-no-tag or --no-no-artwork',
 	);
 	push @man,
-		'.TH GET_IPLAYER "1" "May 2025" "Phil Lewis" "get_iplayer Manual"',
+		'.TH GET_IPLAYER "1" "November 2026" "Phil Lewis" "get_iplayer Manual"',
 		'.SH NAME', 'get_iplayer - Stream Recording tool and PVR for BBC iPlayer and BBC Sounds',
 		'.SH SYNOPSIS',
 		'\fBget_iplayer\fR [<options>] [<regex|index> ...]',
@@ -3422,14 +3447,31 @@ sub channels_filtered {
 	my $channel_groups = shift;
 	# assume class method call
 	(my $prog_type = $prog) =~ s/Programme:://;
+	# include/exclude matching groups as required
+	my %group_abbrev = (
+		'\bint\w*\b' => 'international',
+		'\bnat\w*\b' => 'national',
+		'\breg\w*\b' => 'regional',
+		'\bloc\w*\b' => 'local',
+	);
 	my $exclude_groups = $opt->{'refreshexcludegroups'.$prog_type} || $opt->{'refreshexcludegroups'};
 	my $include_groups = $opt->{'refreshincludegroups'.$prog_type} || $opt->{'refreshincludegroups'};
+	for my $abbrev ( keys %group_abbrev ) {
+		$exclude_groups =~ s/$abbrev/$group_abbrev{$abbrev}/gi;
+		$include_groups =~ s/$abbrev/$group_abbrev{$abbrev}/gi;
+	}
+	# exclude international by default
+	if ( $exclude_groups !~ /international/ && $include_groups !~ /international/ ) {
+	 	$exclude_groups .= ($exclude_groups ? "," : "") . "international";
+	}
 	my %channels;
 	my %group_channels;
 	# include/exclude matching channels as required
 	my $include_regex = '.*';
 	my $exclude_regex = '^_ROGUE_VALUE_$';
 	# Create a regex from any comma separated values
+	$opt->{refreshexclude} = main::channel_backcompat($opt->{refreshexclude});
+	$opt->{refreshinclude} = main::channel_backcompat($opt->{refreshinclude});
 	$exclude_regex = '('.(join '|', ( split /,/, $opt->{refreshexclude} ) ).')' if $opt->{refreshexclude};
 	$include_regex = '('.(join '|', ( split /,/, $opt->{refreshinclude} ) ).')' if $opt->{refreshinclude};
 	for my $group ( keys %{$channel_groups} ) {
@@ -6244,17 +6286,38 @@ sub parse_dash_connection {
 	my @video_medias;
 	for my $set ( $xpc->findnodes('mpd:AdaptationSet', $period) ) {
 		my $content_type = $set->findvalue('@contentType');
-		my ($template) = $xpc->findnodes('mpd:SegmentTemplate', $set);
+		my ($set_template) = $xpc->findnodes('mpd:SegmentTemplate', $set);
 		for my $repr ( $xpc->findnodes('mpd:Representation', $set) ) {
+			my $template = $set_template;
 			my $bitrate = int($repr->findvalue('@bandwidth')/1000.0);
 			next if $min_bitrate && $bitrate < $min_bitrate;
 			next if $max_bitrate && $bitrate > $max_bitrate;
 			if ( ! $template ) {
 				($template) = $xpc->findnodes('mpd:SegmentTemplate', $repr);
 			}
-			my $segment_duration = $template->findvalue('@duration') / $template->findvalue('@timescale');
-			my $num_segments = int($programme_duration / $segment_duration);
-			$num_segments++ if $segment_duration * $num_segments < $programme_duration;
+			my $timescale = $template->findvalue('@timescale');
+			unless ( $timescale ) {
+				main::logger "WARNING: Cannot determine DASH timescale - skipping manifest ($conn->{href})\n";
+				next;
+			}
+			my ($segment_duration, $num_segments);
+			my @timeline = $xpc->findnodes('mpd:SegmentTimeline/mpd:S', $template);
+			if ( @timeline ) {
+				# SegmentTimeline: count segments (r = extra repeats), use first as nominal duration
+				$num_segments = 0;
+				for my $s ( @timeline ) {
+					$num_segments += 1 + ($s->findvalue('@r') || 0);
+				}
+				$segment_duration = $timeline[0]->findvalue('@d') / $timescale;
+			} else {
+				$segment_duration = $template->findvalue('@duration') / $timescale;
+				unless ( $segment_duration ) {
+					main::logger "WARNING: Cannot determine DASH segment duration - skipping manifest ($conn->{href})\n";
+					next;
+				}
+				$num_segments = int($programme_duration / $segment_duration);
+				$num_segments++ if $segment_duration * $num_segments < $programme_duration;
+			}
 			my $repr_media = {};
 			$repr_media->{id} = $repr->findvalue('@id');
 			$repr_media->{content_type} = $content_type;
@@ -6409,7 +6472,7 @@ sub get_stream_data_cdn {
 	}
 	# Sort mode number according to priority
 	$count = 1;
-	for my $priority ( reverse sort {$a <=> $b} keys %{ $data_pri } ) {
+	for my $priority ( sort {$a <=> $b} keys %{ $data_pri } ) {
 		# Add to data structure hashed by priority
 		$data->{$mode.$count} = $data_pri->{ $priority };
 		main::logger "DEBUG: Mode $mode$count = priority $priority\n" if $opt->{debug};
@@ -6447,32 +6510,42 @@ sub check_unavailable {
 sub get_stream_data {
 	my ( $prog, $verpid, $media, $version ) = @_;
 	my $data = {};
-
 	main::logger "INFO: Getting stream data for version: '$version'\n" if $opt->{verbose};
 	# filter CDN suppliers
-	my @exclude_supplier = split(/,/, $opt->{excludesupplier});
+	my %supplier_abbrev = (
+		'\bak\w*\b' => 'akamai',
+		'\bcl\w*\b' => 'cloudfront',
+		'\bcf\w*\b' => 'cloudfront',
+		'\bbi\w*\b' => 'bidi',
+		'\bli\w*\b' => 'limelight',
+		'\bll\w*\b' => 'limelight',
+	);
+	my $include_opt = $opt->{'includesupplier'};
+	my $exclude_opt = $opt->{'excludesupplier'};
+	for my $abbrev ( keys %supplier_abbrev ) {
+		$include_opt =~ s/$abbrev/$supplier_abbrev{$abbrev}/gi;
+		$exclude_opt =~ s/$abbrev/$supplier_abbrev{$abbrev}/gi;
+	}
+	my @include_supplier = split(/,/, $include_opt);
+	my @exclude_supplier = split(/,/, $exclude_opt);
+	my %include_suppliers;
+	@include_suppliers{@include_supplier} = ();
+	@exclude_supplier = grep ! exists $include_suppliers{$_}, @exclude_supplier;
 	push @exclude_supplier, 'vbidi';
-	if ( $opt->{includesupplier} ) {
-		@exclude_supplier = grep { $opt->{includesupplier} !~ /\b$_\b/ } @exclude_supplier;
-	}
-	if ( grep /^ll$/, @exclude_supplier ) {
-		push @exclude_supplier, 'limelight';
-	}
-	my $exclude_regex = '^_ROGUE_VALUE_$';
+	my $exclude_supplier = '^_ROGUE_VALUE_$';
 	if ( @exclude_supplier ) {
-		$exclude_regex = '_('.(join('|', @exclude_supplier)).')';
+		$exclude_supplier = '_('.(join('|', @exclude_supplier)).')';
 	}
-
 	# filter formats
+	my @include_format = split(/,/, $opt->{includeformat});
 	my @exclude_format = split(/,/, $opt->{excludeformat});
-	if ( $opt->{includeformat} ) {
-		@exclude_format = grep { $opt->{includeformat} !~ /\b$_\b/ } @exclude_format;
-	}
-	my $exclude_format;
+	my %include_formats;
+	@include_formats{@include_format} = ();
+	@exclude_format = grep ! exists $include_formats{$_}, @exclude_format;
+	my $exclude_format = '^_ROGUE_VALUE_$';
 	if ( @exclude_format ) {
 		$exclude_format = join(',', @exclude_format);
 	}
-
 	# retrieve stream data
 	my $ua = main::create_ua( 'desktop' );
 	my $unblocked;
@@ -6517,7 +6590,7 @@ sub get_stream_data {
 				for my $ms_conn ( @{$ms_media->{connections}} ) {
 					next unless $ms_conn->{protocol} eq $ms_proto;
 					next unless grep(/^$ms_conn->{transferFormat}$/, @ms_tf) || $ms_media->{kind} eq "captions";
-					next if $ms_conn->{supplier} =~ /$exclude_regex/;
+					next if $ms_conn->{supplier} =~ /$exclude_supplier/;
 					(my $supplier = $ms_conn->{supplier}) =~ s/_https?$//;
 					if ( $ms_media->{service} =~ /deprecated/ ) {
 						$ms_media->{service} = $ms_media->{kind};
@@ -6803,7 +6876,7 @@ sub modelist {
 	my %seen;
 	$mlist = join( ",", grep { my $seen = $seen{$_}; $seen{$_} = 1; !$seen } split( /,/, $mlist ) );
 	# tv
-	$mlist = main::expand_list($mlist, 'fhd', "dashfhd,hlsfhd");
+	$mlist = main::expand_list($mlist, 'fhd', "hlsfhd,dashfhd");
 	$mlist = main::expand_list($mlist, 'hd', "hlshd,dashhd");
 	if ( $tvlbr ) {
 		$mlist = main::expand_list($mlist, 'sd', "hlsxsd,dashxsd,hlssd,dashsd");
@@ -6939,6 +7012,10 @@ sub postproc {
 
 	if ( (! $return) && -f $prog->{filepart} && stat($prog->{filepart})->size > $min_download_size ) {
 		unlink( $audio_file, $video_file );
+		if ( $opt->{subsembed} && $opt->{subsembedremovesrt} && -f $prog->{subsfile} ) {
+			main::logger "INFO: Removing SRT subtitles file after embedding\n";
+			unlink( $prog->{subsfile} );
+		}
 	} else {
 		# remove the failed converted file
 		unlink $prog->{filepart};
@@ -6954,6 +7031,21 @@ sub postproc {
 	}
 
 	return 0;
+}
+
+sub channel_merge_variations {
+	my $self = shift;
+	my $merged_channel = shift;
+	my $prog_type = shift;
+	if ($prog_type eq "tv") {
+		$merged_channel =~ s/(BBC (One|Two|News)).*/$1/i;
+	}
+	elsif ($prog_type eq "radio") {
+		$merged_channel =~ s/(World Service).*/$1/i;
+		$merged_channel =~ s/(5 Sports Extra|Scotland|Wales|Cymru|Solent).*/$1/i;
+		$merged_channel =~ s/(Orkney|Shetland).*/Scotland/i;
+	}
+	return $merged_channel;
 }
 
 ################### TV Programme class #################
@@ -7012,53 +7104,81 @@ sub channels {
 	};
 }
 
-# channel ids be found on https://www.bbc.co.uk/bbcone/programmes/schedules/today
 sub channels_schedule {
-	return {
+	my $channels = {
+		'international' => {
+			'p00fzl9g' => 'BBC News Africa',
+			'p00fzl9h' => 'BBC News Asia Pacific',
+			'p00fzl9j' => 'BBC News Europe',
+			'p00fzl9k' => 'BBC News Latin America',
+			'p00fzl9l' => 'BBC News Middle East',
+			'p00fzl9m' => 'BBC News North America',
+			'p00fzl9n' => 'BBC News South America',
+		},
 		'national' => {
-			'p00fzl6b' => 'BBC Four', # bbcfour/programmes/schedules
-			'p00fzl6g' => 'BBC News', # bbcnews/programmes/schedules
-			'p00fzl73' => 'BBC Parliament', # bbcparliament/programmes/schedules
-			'p00fzl95' => 'BBC Three', # bbcthree/programmes/schedules
-			'p015pksy' => 'BBC Two', # bbctwo/programmes/schedules/hd
-			'p00fzl9r' => 'CBBC', # cbbc/programmes/schedules
-			'p00fzl9s' => 'CBeebies', # cbeebies/programmes/schedules
+			'p00fzl6p' => 'BBC One London',
+			'p00fzl97' => 'BBC Two England',
+			'p00fzl95' => 'BBC Three',
+			'p00fzl6b' => 'BBC Four',
+			'p00fzl6g' => 'BBC News UK',
+			'p00fzl73' => 'BBC Parliament',
+			'p00fzl9r' => 'CBBC',
+			'p00fzl9s' => 'CBeebies',
 		},
 		'regional' => {
-			'p00fzl67' => 'BBC Alba', # bbcalba/programmes/schedules
-			'p00fzl6q' => 'BBC One Northern Ireland', # bbcone/programmes/schedules/ni
-			'p00zskxc' => 'BBC One Northern Ireland', # bbcone/programmes/schedules/ni_hd
-			'p00fzl6v' => 'BBC One Scotland', # bbcone/programmes/schedules/scotland
-			'p013blmc' => 'BBC One Scotland', # bbcone/programmes/schedules/scotland_hd
-			'p00fzl6z' => 'BBC One Wales', # bbcone/programmes/schedules/wales
-			'p013bkc7' => 'BBC One Wales', # bbcone/programmes/schedules/wales_hd
-			'p06kvypx' => 'BBC Scotland', # bbcscotland/programmes/schedules
-			'p06p396y' => 'BBC Scotland', # bbcscotland/programmes/schedules/hd
-			'p00fzl97' => 'BBC Two England', # bbctwo/programmes/schedules/england
-			'p00fzl99' => 'BBC Two Northern Ireland', # bbctwo/programmes/schedules/ni
-			'p06ngcbm' => 'BBC Two Northern Ireland', # bbctwo/programmes/schedules/ni_hd
-			'p00fzl9d' => 'BBC Two Wales', # bbctwo/programmes/schedules/wales
-			'p06ngc52' => 'BBC Two Wales', # bbctwo/programmes/schedules/wales_hd
-			'p020dmkf' => 'S4C', # s4c/programmes/schedules
+			'p00fzl6q' => 'BBC One Northern Ireland',
+			'p00fzl99' => 'BBC Two Northern Ireland',
+			'p00fzl6v' => 'BBC One Scotland',
+			'p06kvypx' => 'BBC Scotland',
+			'p00fzl67' => 'BBC Alba',
+			'p00fzl6z' => 'BBC One Wales',
+			'p00fzl9d' => 'BBC Two Wales',
+			'p020dmkf' => 'S4C',
 		},
 		'local' => {
-			'p00fzl6h' => 'BBC One Cambridgeshire', # bbcone/programmes/schedules/cambridge
-			'p00fzl6j' => 'BBC One Channel Islands', # bbcone/programmes/schedules/channel_islands
-			'p00fzl6k' => 'BBC One East', # bbcone/programmes/schedules/east
-			'p00fzl6l' => 'BBC One East Midlands', # bbcone/programmes/schedules/east_midlands
-			'p00fzl6m' => 'BBC One Yorks & Lincs', # bbcone/programmes/schedules/east_yorkshire
-			'p00fzl6p' => 'BBC One London', # bbcone/programmes/schedules/london
-			'p00fzl6r' => 'BBC One North East & Cumbria', # bbcone/programmes/schedules/north_east
-			'p00fzl6s' => 'BBC One North West', # bbcone/programmes/schedules/north_west
-			'p00fzl6t' => 'BBC One Oxfordshire', # bbcone/programmes/schedules/oxford
-			'p00fzl6w' => 'BBC One South', # bbcone/programmes/schedules/south
-			'p00fzl6x' => 'BBC One South East', # bbcone/programmes/schedules/south_east
-			'p00fzl6y' => 'BBC One South West', # bbcone/programmes/schedules/south_west
-			'p00fzl70' => 'BBC One West', # bbcone/programmes/schedules/west
-			'p00fzl71' => 'BBC One West Midlands', # bbcone/programmes/schedules/west_midlands
-			'p00fzl72' => 'BBC One Yorkshire', # bbcone/programmes/schedules/yorkshire
-		},
+			'p00fzl6h' => 'BBC One Cambridgeshire',
+			'p00fzl6j' => 'BBC One Channel Islands',
+			'p00fzl6k' => 'BBC One East',
+			'p00fzl6l' => 'BBC One East Midlands',
+			'p00fzl6r' => 'BBC One North East & Cumbria',
+			'p00fzl6s' => 'BBC One North West',
+			'p00fzl6t' => 'BBC One Oxfordshire',
+			'p00fzl6w' => 'BBC One South',
+			'p00fzl6x' => 'BBC One South East',
+			'p00fzl6y' => 'BBC One South West',
+			'p00fzl70' => 'BBC One West',
+			'p00fzl71' => 'BBC One West Midlands',
+			'p00fzl6m' => 'BBC One Yorks & Lincs',
+			'p00fzl72' => 'BBC One Yorkshire',
+		}
 	};
+
+	if ($opt->{refreshincludehd}) {
+		my $channels_hd = {
+			'national' => {
+				'p09v556b' => 'BBC One London HD',
+				'p015pksy' => 'BBC Two HD',
+				'p01kv7xf' => 'BBC Three HD',
+				'p01kv81d' => 'BBC Four HD',
+				'p01kv924' => 'BBC News UK HD',
+				'p01kv86b' => 'CBBC HD',
+				'p01kv8yz' => 'CBeebies HD',
+			},
+			'regional' => {
+				'p00fzl6q' => 'BBC One Northern Ireland HD',
+				'p00fzl99' => 'BBC Two Northern Ireland HD',
+				'p00fzl6v' => 'BBC One Scotland HD',
+				'p06kvypx' => 'BBC Scotland HD',
+				'p00fzl6z' => 'BBC One Wales HD',
+				'p00fzl9d' => 'BBC Two Wales HD',
+			},
+		};
+		for my $key ( keys %$channels_hd ) {
+			$channels->{$key} = {%{$channels->{$key}}, %{$channels_hd->{$key}} };
+		}
+	}
+
+	return $channels;
 }
 
 # Class cmdline Options
@@ -7404,11 +7524,7 @@ sub get_links_schedule_html {
 	my $now = shift || time();
 	my $url = shift;
 	return 1 unless $html;
-	my $cache_channel = $channel;
-	if ( $prog_type eq "tv" ) {
-		# collapse BBC One/Two variants
-		$cache_channel =~ s/(BBC (One|Two)).*/$1/;
-	}
+	my $merged_channel = $self->channel_merge_variations($channel, $prog_type);
 	my $thirty_days = 30 * 86400;
 	my $min_available = $limit || ( $now - $thirty_days );
 	my $dom = XML::LibXML->load_html(string => $html, recover => 1, suppress_errors => 1);
@@ -7436,18 +7552,23 @@ sub get_links_schedule_html {
 		next if ! $future && $available > $now;
 		next if $future && $available <= $now;
 		$expires = $available + $thirty_days;
+		my $cache_channel;
 		if ( defined $prog->{$pid} ) {
 			main::logger "WARNING: '$pid, $prog->{$pid}->{name} - $prog->{$pid}->{episode}, $prog->{$pid}->{channel}' already exists (this channel = $channel $available)\n" if $opt->{verbose};
-			# use listing with earliest availability
-			if ( $prog->{$pid}->{available} && $available_str lt $prog->{$pid}->{available} ) {
-				$prog->{$pid}->{available} = $available_str;
-			}
+			$cache_channel = $prog->{$pid}->{channel};
 			# use listing with latest expiry
 			if ( $prog->{$pid}->{expires} && $expires > $prog->{$pid}->{expires} ) {
 				$prog->{$pid}->{expires} = $expires;
+				$cache_channel = $merged_channel;
+			}
+			# prefer listing with earliest availability
+			if ( $prog->{$pid}->{available} && $available_str lt $prog->{$pid}->{available} ) {
+				$prog->{$pid}->{available} = $available_str;
+				$cache_channel = $merged_channel;
 			}
 			next;
 		}
+		$cache_channel ||= $merged_channel;
 		$desc = $entry->findvalue('.//p[contains(@class,"programme__synopsis")]/span');
 		$desc =~ s/[\r\n]/ /g;
 		my @title_nodes = $entry->findnodes('.//*[contains(@class,"programme__titles")]//span/span');
@@ -7517,11 +7638,7 @@ sub get_links_schedule_json {
 	my $now = shift || time();
 	my $url = shift;
 	return 1 unless $html;
-	my $cache_channel = $channel;
-	if ( $prog_type eq "tv" ) {
-		# collapse BBC One/Two variants
-		$cache_channel =~ s/(BBC (One|Two)).*/$1/;
-	}
+	my $merged_channel = $self->channel_merge_variations($channel, $prog_type);
 	my $thirty_days = 30 * 86400;
 	my $min_available = $limit || ( $now - $thirty_days );
 	my $dom = XML::LibXML->load_html(string => $html, recover => 1, suppress_errors => 1);
@@ -7561,18 +7678,23 @@ sub get_links_schedule_json {
 		next if ! $future && $available > $now;
 		next if $future && $available <= $now;
 		$expires = $available + $thirty_days;
+		my $cache_channel;
 		if ( defined $prog->{$pid} ) {
-			main::logger "WARNING: '$pid, $prog->{$pid}->{name} - $prog->{$pid}->{episode}, $prog->{$pid}->{channel}' already exists (this channel = $channel $available)\n" if $opt->{debug};
-			# use listing with earliest availability
-			if ( $prog->{$pid}->{available} && $available_str lt $prog->{$pid}->{available} ) {
-				$prog->{$pid}->{available} = $available_str;
-			}
+			main::logger "WARNING: '$pid, $prog->{$pid}->{name} - $prog->{$pid}->{episode}, $prog->{$pid}->{channel}' already exists (this channel = $channel $available)\n" if $opt->{verbose};
+			$cache_channel = $prog->{$pid}->{channel};
 			# use listing with latest expiry
 			if ( $prog->{$pid}->{expires} && $expires > $prog->{$pid}->{expires} ) {
 				$prog->{$pid}->{expires} = $expires;
+				$cache_channel = $merged_channel;
+			}
+			# prefer listing with earliest availability
+			if ( $prog->{$pid}->{available} && $available_str lt $prog->{$pid}->{available} ) {
+				$prog->{$pid}->{available} = $available_str;
+				$cache_channel = $merged_channel;
 			}
 			next;
 		}
+		$cache_channel ||= $merged_channel;
 		$desc = $entry->{description};
 		$desc =~ s/[\r\n]/ /g;
 		my @titles = grep /\w/, ($entry->{partOfSeries}->{name}, $entry->{partOfSeason}->{name}, $entry->{name});
@@ -8022,78 +8144,97 @@ sub index_min { return 30001 }
 
 sub index_max { return 99999 };
 
-# channel ids be found on https://www.bbc.co.uk/radio/stations
 sub channels_schedule {
-	return {
+	my $channels = {
+		'international' => {
+			'p02y9hr1' => 'BBC World Service Americas and the Caribbean',
+			'p02y9px0' => 'BBC World Service Australasia',
+			'p02y9rxx' => 'BBC World Service East and Southern Africa',
+			'p02y9rvj' => 'BBC World Service East Asia',
+			'p02y9rgr' => 'BBC World Service Europe and the Middle East',
+			'p02y9rlv' => 'BBC World Service South Asia',
+			'p02y9s47' => 'BBC World Service West and Central Africa',
+		},
 		'national' => {
-			'p00fzl64' => 'BBC Radio 1Xtra', # 1xtra/programmes/schedules
-			'p00fzl7g' => 'BBC Radio 5 live', # 5live/programmes/schedules
-			'p00fzl7h' => 'BBC Radio 5 live sports extra', # 5livesportsextra/programmes/schedules
-			'p00fzl65' => 'BBC Radio 6 Music', # 6music/programmes/schedules
-			'p00fzl68' => 'BBC Asian Network', # asiannetwork/programmes/schedules
-			'p00fzl86' => 'BBC Radio 1', # radio1/programmes/schedules
-			'p00fzl8v' => 'BBC Radio 2', # radio2/programmes/schedules
-			'p00fzl8t' => 'BBC Radio 3', # radio3/programmes/schedules
-			'p00fzl7j' => 'BBC Radio 4', # radio4/programmes/schedules/fm
-			'p00fzl7l' => 'BBC Radio 4 Extra', # radio4extra/programmes/schedules
-			'p02zbmb3' => 'BBC World Service', # worldserviceradio/programmes/schedules/uk
-			'p02jf21y' => 'CBeebies Radio', # cbeebies_radio/programmes/schedules
+			'p00fzl86' => 'BBC Radio 1',
+			'p0hyc2r0' => 'BBC Radio 1 Anthems',
+			'p080kbtk' => 'BBC Radio 1 Dance',
+			'p00fzl64' => 'BBC Radio 1Xtra',
+			'p00fzl8v' => 'BBC Radio 2',
+			'p00fzl8t' => 'BBC Radio 3',
+			'p0hyc31m' => 'BBC Radio 3 Unwind',
+			'p00fzl7j' => 'BBC Radio 4',
+			'p00fzl7l' => 'BBC Radio 4 Extra',
+			'p00fzl7g' => 'BBC Radio 5 Live',
+			'p00fzl7h' => 'BBC Radio 5 Sports Extra',
+			'p0kpw9wk' => 'BBC Radio 5 Sports Extra 2',
+			'p0kpw9z6' => 'BBC Radio 5 Sports Extra 3',
+			'p00fzl65' => 'BBC Radio 6 Music',
+			'p0nkl37k' => 'BBC Radio 6 Indie Forever',
+			'p00fzl68' => 'BBC Asian Network',
+			'p00fzl9p' => 'BBC World Service Online',
+			'p02zbmb3' => 'BBC World Service UK DAB & Freeview',
+			'p02jf21y' => 'CBeebies Radio',
 		},
 		'regional' => {
-			'p00fzl7b' => 'BBC Radio Cymru', # radiocymru/programmes/schedules
-			'p00fzl7m' => 'BBC Radio Foyle', # radiofoyle/programmes/schedules
-			'p00fzl81' => 'BBC Radio Nan Gaidheal', # radionangaidheal/programmes/schedules
-			'p00fzl8d' => 'BBC Radio Scotland', # radioscotland/programmes/schedules/fm
-			'p00fzl8g' => 'BBC Radio Scotland', # radioscotland/programmes/schedules/mw
-			'p00fzl8b' => 'BBC Radio Scotland', # radioscotland/programmes/schedules/orkney
-			'p00fzl8j' => 'BBC Radio Scotland', # radioscotland/programmes/schedules/shetland
-			'p00fzl8w' => 'BBC Radio Ulster', # radioulster/programmes/schedules
-			'p00fzl8y' => 'BBC Radio Wales', # radiowales/programmes/schedules/fm
-			'p00fzl8x' => 'BBC Radio Wales', # radiowales/programmes/schedules/mw
+			'p00fzl7m' => 'BBC Radio Foyle',
+			'p00fzl8w' => 'BBC Radio Ulster',
+			'p00fzl8d' => 'BBC Radio Scotland',
+			'p00fzl8g' => 'BBC Radio Scotland Extra',
+			'p00fzl8b' => 'BBC Radio Orkney',
+			'p00fzl8j' => 'BBC Radio Shetland',
+			'p00fzl81' => 'BBC Radio Nan Gaidheal',
+			'p00fzl8y' => 'BBC Radio Wales',
+			'p00fzl8x' => 'BBC Radio Wales Extra',
+			'p00fzl7b' => 'BBC Radio Cymru',
+			'p05pkt1d' => 'BBC Radio Cymru 2',
 		},
 		'local' => {
-			'p00fzl78' => 'BBC Coventry & Warwickshire', # bbccoventryandwarwickshire/programmes/schedules
-			'p00fzl7f' => 'BBC Essex', # bbcessex/programmes/schedules
-			'p00fzl7q' => 'BBC Hereford & Worcester', # bbcherefordandworcester/programmes/schedules
-			'p00fzl82' => 'BBC Newcastle', # bbcnewcastle/programmes/schedules
-			'p00fzl8m' => 'BBC Somerset', # bbcsomerset/programmes/schedules
-			'p00fzl8q' => 'BBC Surrey', # bbcsurrey/programmes/schedules
-			'p00fzl8r' => 'BBC Sussex', # bbcsussex/programmes/schedules
-			'p00fzl93' => 'BBC Tees', # bbctees/programmes/schedules
-			'p00fzl8z' => 'BBC Wiltshire', # bbcwiltshire/programmes/schedules
-			'p00fzl74' => 'BBC Radio Berkshire', # radioberkshire/programmes/schedules
-			'p00fzl75' => 'BBC Radio Bristol', # radiobristol/programmes/schedules
-			'p00fzl76' => 'BBC Radio Cambridgeshire', # radiocambridgeshire/programmes/schedules
-			'p00fzl77' => 'BBC Radio Cornwall', # radiocornwall/programmes/schedules
-			'p00fzl79' => 'BBC Radio Cumbria', # radiocumbria/programmes/schedules
-			'p00fzl7c' => 'BBC Radio Derby', # radioderby/programmes/schedules
-			'p00fzl7d' => 'BBC Radio Devon', # radiodevon/programmes/schedules
-			'p00fzl7n' => 'BBC Radio Gloucestershire', # radiogloucestershire/programmes/schedules
-			'p00fzl7p' => 'BBC Radio Guernsey', # radioguernsey/programmes/schedules
-			'p00fzl7r' => 'BBC Radio Humberside', # radiohumberside/programmes/schedules
-			'p00fzl7s' => 'BBC Radio Jersey', # radiojersey/programmes/schedules
-			'p00fzl7t' => 'BBC Radio Kent', # radiokent/programmes/schedules
-			'p00fzl7v' => 'BBC Radio Lancashire', # radiolancashire/programmes/schedules
-			'p00fzl7w' => 'BBC Radio Leeds', # radioleeds/programmes/schedules
-			'p00fzl7x' => 'BBC Radio Leicester', # radioleicester/programmes/schedules
-			'p00fzl7y' => 'BBC Radio Lincolnshire', # radiolincolnshire/programmes/schedules
-			'p00fzl6f' => 'BBC Radio London', # radiolondon/programmes/schedules
-			'p00fzl7z' => 'BBC Radio Manchester', # radiomanchester/programmes/schedules
-			'p00fzl80' => 'BBC Radio Merseyside', # radiomerseyside/programmes/schedules
-			'p00fzl83' => 'BBC Radio Norfolk', # radionorfolk/programmes/schedules
-			'p00fzl84' => 'BBC Radio Northampton', # radionorthampton/programmes/schedules
-			'p00fzl85' => 'BBC Radio Nottingham', # radionottingham/programmes/schedules
-			'p00fzl8c' => 'BBC Radio Oxford', # radiooxford/programmes/schedules
-			'p00fzl8h' => 'BBC Radio Sheffield', # radiosheffield/programmes/schedules
-			'p00fzl8k' => 'BBC Radio Shropshire', # radioshropshire/programmes/schedules
-			'p00fzl8l' => 'BBC Radio Solent', # radiosolent/programmes/schedules
-			'p00fzl8n' => 'BBC Radio Stoke', # radiostoke/programmes/schedules
-			'p00fzl8p' => 'BBC Radio Suffolk', # radiosuffolk/programmes/schedules
-			'p00fzl90' => 'BBC Radio York', # radioyork/programmes/schedules
-			'p00fzl96' => 'BBC Three Counties Radio', # threecountiesradio/programmes/schedules
-			'p00fzl9f' => 'BBC WM 95.6', # wm/programmes/schedules
+			'p00fzl78' => 'BBC CWR',
+			'p00fzl74' => 'BBC Radio Berkshire',
+			'p00fzl75' => 'BBC Radio Bristol',
+			'p00fzl76' => 'BBC Radio Cambridgeshire',
+			'p00fzl77' => 'BBC Radio Cornwall',
+			'p00fzl79' => 'BBC Radio Cumbria',
+			'p00fzl7c' => 'BBC Radio Derby',
+			'p00fzl7d' => 'BBC Radio Devon',
+			'p00fzl7f' => 'BBC Essex',
+			'p00fzl7n' => 'BBC Radio Gloucestershire',
+			'p00fzl7p' => 'BBC Radio Guernsey',
+			'p00fzl7q' => 'BBC Hereford & Worcester',
+			'p00fzl7r' => 'BBC Radio Humberside',
+			'p00fzl7s' => 'BBC Radio Jersey',
+			'p00fzl7t' => 'BBC Radio Kent',
+			'p00fzl7v' => 'BBC Radio Lancashire',
+			'p00fzl7w' => 'BBC Radio Leeds',
+			'p00fzl7x' => 'BBC Radio Leicester',
+			'p00fzl7y' => 'BBC Radio Lincolnshire',
+			'p00fzl6f' => 'BBC Radio London',
+			'p00fzl7z' => 'BBC Radio Manchester',
+			'p00fzl80' => 'BBC Radio Merseyside',
+			'p00fzl82' => 'BBC Radio Newcastle',
+			'p00fzl83' => 'BBC Radio Norfolk',
+			'p00fzl84' => 'BBC Radio Northampton',
+			'p00fzl85' => 'BBC Radio Nottingham',
+			'p00fzl8c' => 'BBC Radio Oxford',
+			'p00fzl8h' => 'BBC Radio Sheffield',
+			'p00fzl8k' => 'BBC Radio Shropshire',
+			'p00fzl8l' => 'BBC Radio Solent',
+			'p0356spd' => 'BBC Radio Solent Dorset',
+			'p00fzl8m' => 'BBC Radio Somerset',
+			'p00fzl8n' => 'BBC Radio Stoke',
+			'p00fzl8p' => 'BBC Radio Suffolk',
+			'p00fzl8q' => 'BBC Radio Surrey',
+			'p00fzl8r' => 'BBC Radio Sussex',
+			'p00fzl93' => 'BBC Radio Tees',
+			'p00fzl96' => 'BBC Three Counties Radio',
+			'p00fzl8z' => 'BBC Radio Wiltshire',
+			'p00fzl9f' => 'BBC Radio WM',
+			'p00fzl90' => 'BBC Radio York',
 		},
 	};
+
+	return $channels;
 }
 
 # Class cmdline Options
